@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GymBites - Đổi Mới Sáng Tạo Lĩnh Vực Fitness Food</title>
+    <style>
+        :root {
+            --primary: #e67e22;
+            --dark: #2c3e50;
+            --light: #f4f7f6;
+            --success: #27ae60;
+        }
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; margin: 0; background-color: var(--light); color: #333; }
+        header { background: linear-gradient(135deg, var(--dark), #34495e); color: white; padding: 30px 20px; text-align: center; }
+        .badge { background: var(--primary); padding: 5px 10px; border-radius: 20px; font-size: 0.8rem; }
+        
+        .container { max-width: 1100px; margin: 30px auto; padding: 0 20px; display: grid; grid-template-columns: 1fr; gap: 30px; }
+        @media (min-width: 768px) { .container { grid-template-columns: 2fr 1fr; } }
+
+        .card { background: white; border-radius: 12px; padding: 25px; box-shadow: 0 4px 15px rgba(0,0,0,0.05); }
+        h2 { margin-top: 0; color: var(--dark); border-bottom: 2px solid #eee; padding-bottom: 10px; }
+        
+        /* Form TDEE */
+        .form-group { margin-bottom: 15px; }
+        label { display: block; margin-bottom: 5px; font-weight: bold; }
+        input, select { width: 100%; padding: 10px; border: 1px solid #ddd; border-radius: 6px; box-sizing: border-box; }
+        button { background: var(--primary); color: white; border: none; padding: 12px 20px; font-size: 1rem; border-radius: 6px; cursor: pointer; width: 100%; font-weight: bold; }
+        button:hover { background: #d35400; }
+
+        /* Menu */
+        .menu-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 20px; margin-top: 20px; }
+        .food-item { border: 1px solid #eee; border-radius: 8px; padding: 15px; text-align: center; background: #fff; transition: 0.3s; }
+        .food-item.highlight { border: 2px solid var(--success); background: #f9fff9; }
+        .macro-box { display: flex; justify-content: space-between; font-size: 0.85rem; background: #f8f9fa; padding: 8px; border-radius: 5px; margin: 10px 0; }
+        
+        /* Giỏ hàng */
+        .cart-summary { background: #e8f8f5; border: 1px solid #a3e4d7; border-radius: 8px; padding: 15px; margin-top: 15px; }
+    </style>
+</head>
+<body>
+
+<header>
+    <h1>GymBites 💪 Nền Tảng Dinh Dưỡng Cá Nhân Hóa</h1>
+    <p><span class="badge">Ý tưởng Đổi mới Sáng tạo</span> Giải pháp ăn kiêng tự động tối ưu theo chỉ số TDEE</p>
+</header>
+
+<div class="container">
+    <!-- CỘT TRÁI: TÍNH TOÁN & MENU -->
+    <div>
+        <!-- BƯỚC 1: NHẬP SỐ ĐO -->
+        <div class="card" style="margin-bottom: 25px;">
+            <h2>Bước 1: Nhập Chỉ Số Cơ Thể & Mục Tiêu</h2>
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px;">
+                <div class="form-group">
+                    <label>Cân nặng (kg)</label>
+                    <input type="number" id="weight" value="60">
+                </div>
+                <div class="form-group">
+                    <label>Chiều cao (cm)</label>
+                    <input type="number" id="height" value="165">
+                </div>
+            </div>
+            <div class="form-group">
+                <label>Mục tiêu hình thể</label>
+                <select id="goal">
+                    <option value="lose">Giảm mỡ (Cut) - Ăn thâm hụt Calo</option>
+                    <option value="gain" selected>Tăng cơ (Bulk) - Ăn dư thừa Calo</option>
+                </select>
+            </div>
+            <button onclick="calculateNutrition()">Phân Tích & Gợi Ý Thực Đơn</button>
+        </div>
+
+        <!-- BƯỚC 2: MENU HIỂN THỊ -->
+        <div class="card">
+            <h2>Bước 2: Chọn Thực Đơn Phù Hợp</h2>
+            <p id="recommendation-text" style="font-weight: bold; color: var(--success);"></p>
+            <div class="menu-grid" id="menu-container">
+                <!-- Data món ăn sẽ tự động đổ vào đây bằng JS -->
+            </div>
+        </div>
+    </div>
+
+    <!-- CỘT PHẢI: GIỎ HÀNG THÔNG MINH -->
+    <div class="card" style="height: fit-content;">
+        <h2>Giỏ Hàng Macro</h2>
+        <div id="cart-items">
+            <p style="color: #7f8c8d; italic">Chưa có món ăn nào được chọn...</p>
+        </div>
+        
+        <div class="cart-summary">
+            <h4>Tổng Dinh Dưỡng Đã Chọn:</h4>
+            <p>🔥 Năng lượng: <b id="total-calories">0</b> / <span id="target-calories">--</span> Kcal</p>
+            <p>🍗 Protein: <b id="total-protein">0</b> g</p>
+        </div>
+        <button style="background-color: var(--success); margin-top: 15px;">Tiến Hành Đặt Hàng</button>
+    </div>
+</div>
+
+<script>
+    // Dữ liệu món ăn mẫu
+    const foods = [
+        { id: 1, name: "Ức Gà Áp Chảo Khoai Lang", calo: 550, protein: 45, type: "gain", price: "65.000đ" },
+        { id: 2, name: "Salad Bò Úc Sốt Mè", calo: 400, protein: 30, type: "lose", price: "75.000đ" },
+        { id: 3, name: "Cá Hồi Nướng Măng Tây", calo: 480, protein: 38, type: "lose", price: "110.000đ" },
+        { id: 4, name: "Combo Thịt Heo Lean & Cơm Lứt", calo: 650, protein: 42, type: "gain", price: "60.000đ" }
+    ];
+
+    let cart = [];
+    let targetCalo = 0;
+
+    // Hàm tính toán lượng Calo đề xuất và lọc món ăn
+    function calculateNutrition() {
+        const weight = parseFloat(document.getElementById('weight').value);
+        const height = parseFloat(document.getElementById('height').value);
+        const goal = document.getElementById('goal').value;
+
+        // Công thức tính BMR cơ bản đơn giản hóa để demo
+        let bmr = (10 * weight) + (6.25 * height) - 150; 
+        let tdee = bmr * 1.375; // Giả định vận động vừa phải
+
+        if (goal === "lose") {
+            targetCalo = Math.round(tdee - 400);
+            document.getElementById('recommendation-text').innerText = `Mục tiêu của bạn cần khoảng ${targetCalo} Kcal/ngày. Hệ thống khuyên dùng các món LOW-CARB dưới đây:`;
+        } else {
+            targetCalo = Math.round(tdee + 300);
+            document.getElementById('recommendation-text').innerText = `Mục tiêu của bạn cần khoảng ${targetCalo} Kcal/ngày. Hệ thống khuyên dùng các món HIGH-PROTEIN dưới đây:`;
+        }
+
+        document.getElementById('target-calories').innerText = targetCalo;
+        renderMenu(goal);
+    }
+
+    // Hàm hiển thị menu có gắn tag "Gợi ý" theo thuật toán mục tiêu
+    function renderMenu(userGoal) {
+        const container = document.getElementById('menu-container');
+        container.innerHTML = '';
+
+        foods.forEach(food => {
+            const isRecommended = food.type === userGoal;
+            const cardHtml = `
+                <div class="food-item ${isRecommended ? 'highlight' : ''}">
+                    ${isRecommended ? '<span class="badge" style="background:#27ae60">Phù hợp nhất ⭐</span>' : ''}
+                    <h3>${food.name}</h3>
+                    <div class="macro-box">
+                        <span>🔥 ${food.calo} Kcal</span>
+                        <span style="color:#e74c3c; font-weight:bold;">🍗 ${food.protein}g P</span>
+                    </div>
+                    <p style="font-weight:bold; color:var(--primary)">${food.price}</p>
+                    <button onclick="addToCart(${food.id})">Chọn Món</button>
+                </div>
+            `;
+            container.innerHTML += cardHtml;
+        });
+    }
+
+    // Xử lý giỏ hàng và cộng dồn Macro
+    function addToCart(foodId) {
+        const item = foods.find(f => f.id === foodId);
+        cart.push(item);
+        updateCartUI();
+    }
+
+    function updateCartUI() {
+        const cartItemsDiv = document.getElementById('cart-items');
+        if(cart.length === 0) {
+            cartItemsDiv.innerHTML = '<p style="color: #7f8c8d;">Chưa có món ăn nào...</p>';
+            return;
+        }
+
+        cartItemsDiv.innerHTML = cart.map(item => `<div style="padding:5px 0; border-bottom:1px dashed #ccc;">+ ${item.name} (${item.calo} Kcal)</div>`).join('');
+
+        const totalCalo = cart.reduce((sum, item) => sum + item.calo, 0);
+        const totalProtein = cart.reduce((sum, item) => sum + item.protein, 0);
+
+        document.getElementById('total-calories').innerText = totalCalo;
+        document.getElementById('total-protein').innerText = totalProtein;
+
+        // Cảnh báo nếu ăn vượt ngưỡng calo gợi ý
+        if (targetCalo > 0 && totalCalo > targetCalo) {
+            document.getElementById('total-calories').style.color = 'red';
+        } else {
+            document.getElementById('total-calories').style.color = 'black';
+        }
+    }
+
+    // Khởi chạy lần đầu
+    calculateNutrition();
+</script>
+
+</body>
+</html>
