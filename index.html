@@ -10,6 +10,7 @@
             --dark: #2c3e50;
             --light: #f4f7f6;
             --success: #27ae60;
+            --danger: #e74c3c;
         }
         body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; margin: 0; background-color: var(--light); color: #333; }
         header { background: linear-gradient(135deg, var(--dark), #34495e); color: white; padding: 30px 20px; text-align: center; }
@@ -36,6 +37,9 @@
         
         /* Giỏ hàng */
         .cart-summary { background: #e8f8f5; border: 1px solid #a3e4d7; border-radius: 8px; padding: 15px; margin-top: 15px; }
+        .cart-item { display: flex; justify-content: space-between; align-items: center; padding: 8px 0; border-bottom: 1px dashed #ccc; font-size: 0.95rem; }
+        .remove-btn { background: var(--danger); color: white; border: none; padding: 3px 8px; font-size: 0.8rem; border-radius: 4px; cursor: pointer; width: auto; }
+        .remove-btn:hover { background: #c0392b; }
     </style>
 </head>
 <body>
@@ -46,9 +50,7 @@
 </header>
 
 <div class="container">
-    <!-- CỘT TRÁI: TÍNH TOÁN & MENU -->
     <div>
-        <!-- BƯỚC 1: NHẬP SỐ ĐO -->
         <div class="card" style="margin-bottom: 25px;">
             <h2>Bước 1: Nhập Chỉ Số Cơ Thể & Mục Tiêu</h2>
             <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px;">
@@ -71,21 +73,18 @@
             <button onclick="calculateNutrition()">Phân Tích & Gợi Ý Thực Đơn</button>
         </div>
 
-        <!-- BƯỚC 2: MENU HIỂN THỊ -->
         <div class="card">
             <h2>Bước 2: Chọn Thực Đơn Phù Hợp</h2>
             <p id="recommendation-text" style="font-weight: bold; color: var(--success);"></p>
             <div class="menu-grid" id="menu-container">
-                <!-- Data món ăn sẽ tự động đổ vào đây bằng JS -->
-            </div>
+                </div>
         </div>
     </div>
 
-    <!-- CỘT PHẢI: GIỎ HÀNG THÔNG MINH -->
     <div class="card" style="height: fit-content;">
         <h2>Giỏ Hàng Macro</h2>
         <div id="cart-items">
-            <p style="color: #7f8c8d; italic">Chưa có món ăn nào được chọn...</p>
+            <p style="color: #7f8c8d; font-style: italic;">Chưa có món ăn nào được chọn...</p>
         </div>
         
         <div class="cart-summary">
@@ -93,7 +92,7 @@
             <p>🔥 Năng lượng: <b id="total-calories">0</b> / <span id="target-calories">--</span> Kcal</p>
             <p>🍗 Protein: <b id="total-protein">0</b> g</p>
         </div>
-        <button style="background-color: var(--success); margin-top: 15px;">Tiến Hành Đặt Hàng</button>
+        <button id="checkout-btn" style="background-color: var(--success); margin-top: 15px;" onclick="checkoutOrder()">Tiến Hành Đặt Hàng</button>
     </div>
 </div>
 
@@ -106,18 +105,17 @@
         { id: 4, name: "Combo Thịt Heo Lean & Cơm Lứt", calo: 650, protein: 42, type: "gain", price: "60.000đ" }
     ];
 
+    // Giỏ hàng lưu trữ danh sách các món ăn đã chọn
     let cart = [];
     let targetCalo = 0;
 
-    // Hàm tính toán lượng Calo đề xuất và lọc món ăn
     function calculateNutrition() {
         const weight = parseFloat(document.getElementById('weight').value);
         const height = parseFloat(document.getElementById('height').value);
         const goal = document.getElementById('goal').value;
 
-        // Công thức tính BMR cơ bản đơn giản hóa để demo
         let bmr = (10 * weight) + (6.25 * height) - 150; 
-        let tdee = bmr * 1.375; // Giả định vận động vừa phải
+        let tdee = bmr * 1.375; 
 
         if (goal === "lose") {
             targetCalo = Math.round(tdee - 400);
@@ -131,7 +129,6 @@
         renderMenu(goal);
     }
 
-    // Hàm hiển thị menu có gắn tag "Gợi ý" theo thuật toán mục tiêu
     function renderMenu(userGoal) {
         const container = document.getElementById('menu-container');
         container.innerHTML = '';
@@ -154,21 +151,38 @@
         });
     }
 
-    // Xử lý giỏ hàng và cộng dồn Macro
+    // Thêm món vào giỏ hàng
     function addToCart(foodId) {
         const item = foods.find(f => f.id === foodId);
-        cart.push(item);
+        // Tạo một object mới có timestamp ngẫu nhiên để phân biệt nếu chọn trùng món
+        cart.push({ ...item, cartId: Date.now() + Math.random() });
         updateCartUI();
     }
 
+    // TÍNH NĂNG MỚI 1: Xóa món ăn khỏi giỏ hàng
+    function removeFromCart(uniqueCartId) {
+        cart = cart.filter(item => item.cartId !== uniqueCartId);
+        updateCartUI();
+    }
+
+    // Cập nhật giao diện giỏ hàng và tính toán lại tổng Macro
     function updateCartUI() {
         const cartItemsDiv = document.getElementById('cart-items');
         if(cart.length === 0) {
-            cartItemsDiv.innerHTML = '<p style="color: #7f8c8d;">Chưa có món ăn nào...</p>';
+            cartItemsDiv.innerHTML = '<p style="color: #7f8c8d; font-style: italic;">Chưa có món ăn nào được chọn...</p>';
+            document.getElementById('total-calories').innerText = 0;
+            document.getElementById('total-protein').innerText = 0;
+            document.getElementById('total-calories').style.color = 'black';
             return;
         }
 
-        cartItemsDiv.innerHTML = cart.map(item => `<div style="padding:5px 0; border-bottom:1px dashed #ccc;">+ ${item.name} (${item.calo} Kcal)</div>`).join('');
+        // Đổ danh sách kèm nút Xóa [X]
+        cartItemsDiv.innerHTML = cart.map(item => `
+            <div class="cart-item">
+                <span>+ ${item.name} (${item.calo} Kcal)</span>
+                <button class="remove-btn" onclick="removeFromCart(${item.cartId})">Xóa</button>
+            </div>
+        `).join('');
 
         const totalCalo = cart.reduce((sum, item) => sum + item.calo, 0);
         const totalProtein = cart.reduce((sum, item) => sum + item.protein, 0);
@@ -176,12 +190,29 @@
         document.getElementById('total-calories').innerText = totalCalo;
         document.getElementById('total-protein').innerText = totalProtein;
 
-        // Cảnh báo nếu ăn vượt ngưỡng calo gợi ý
         if (targetCalo > 0 && totalCalo > targetCalo) {
             document.getElementById('total-calories').style.color = 'red';
         } else {
             document.getElementById('total-calories').style.color = 'black';
         }
+    }
+
+    // TÍNH NĂNG MỚI 2: Xác nhận đặt hàng thành công
+    function checkoutOrder() {
+        if (cart.length === 0) {
+            alert("Giỏ hàng của bạn đang trống! Vui lòng chọn món trước khi đặt hàng nhé.");
+            return;
+        }
+
+        const totalCalo = cart.reduce((sum, item) => sum + item.calo, 0);
+        const totalProtein = cart.reduce((sum, item) => sum + item.protein, 0);
+
+        // Hiển thị thông báo Alert xịn sò
+        alert(`🎉 ĐẶT HÀNG THÀNH CÔNG!\n\nĐơn hàng GymBites của bạn đã được tiếp nhận.\n- Tổng năng lượng nạp vào: ${totalCalo} Kcal\n- Lượng Protein: ${totalProtein}g P\n\nChúc bạn có một buổi tập bùng nổ! 💪`);
+        
+        // Reset giỏ hàng về trống sau khi đặt thành công
+        cart = [];
+        updateCartUI();
     }
 
     // Khởi chạy lần đầu
